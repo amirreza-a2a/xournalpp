@@ -13,7 +13,7 @@
 PageBackgroundChangedUndoAction::PageBackgroundChangedUndoAction(const PageRef& page, const PageType& origType,
                                                                  size_t origPdfPage,
                                                                  BackgroundImage origBackgroundImage, double origW,
-                                                                 double origH):
+                                                                 double origH, PdfMarginConfig origPdfMargins):
         UndoAction("PageBackgroundChangedUndoAction") {
     this->page = page;
     this->origType = origType;
@@ -21,6 +21,7 @@ PageBackgroundChangedUndoAction::PageBackgroundChangedUndoAction(const PageRef& 
     this->origBackgroundImage = std::move(origBackgroundImage);
     this->origW = origW;
     this->origH = origH;
+    this->origPdfMargins = origPdfMargins.sanitized();
     this->newType.format = PageTypeFormat::Plain;
 }
 
@@ -34,6 +35,7 @@ auto PageBackgroundChangedUndoAction::undo(Control* control) -> bool {
     this->newBackgroundImage = this->page->getBackgroundImage();
     this->newW = this->page->getWidth();
     this->newH = this->page->getHeight();
+    this->newPdfMargins = this->page->getPdfMargins();
 
     auto pageNr = doc->indexOf(this->page);
     if (pageNr == npos) {
@@ -49,6 +51,7 @@ auto PageBackgroundChangedUndoAction::undo(Control* control) -> bool {
     this->page->setBackgroundType(this->origType);
     if (this->origType.isPdfPage()) {
         this->page->setBackgroundPdfPageNr(this->origPdfPage);
+        this->page->setPdfMargins(this->origPdfMargins);
     } else if (this->origType.isImagePage()) {
         this->page->setBackgroundImage(this->origBackgroundImage);
     }
@@ -81,6 +84,7 @@ auto PageBackgroundChangedUndoAction::redo(Control* control) -> bool {
     this->page->setBackgroundType(this->newType);
     if (this->newType.isPdfPage()) {
         this->page->setBackgroundPdfPageNr(this->newPdfPage);
+        this->page->setPdfMargins(this->newPdfMargins);
     } else if (this->newType.isImagePage()) {
         this->page->setBackgroundImage(this->newBackgroundImage);
     }

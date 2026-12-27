@@ -214,6 +214,7 @@ auto PageBackgroundChangeController::commitPageTypeChange(size_t pageNum, const 
     const double origH = page->getHeight();
     BackgroundImage origBackgroundImage = page->getBackgroundImage();
     const size_t origPdfPage = page->getPdfPageNr();
+    const PdfMarginConfig origPdfMargins = page->getPdfMargins();
     PageType origType = page->getBackgroundType();
 
     // Apply the new background
@@ -227,7 +228,7 @@ auto PageBackgroundChangeController::commitPageTypeChange(size_t pageNum, const 
     }
 
     return std::make_unique<PageBackgroundChangedUndoAction>(page, origType, origPdfPage, origBackgroundImage, origW,
-                                                             origH);
+                                                             origH, origPdfMargins);
 }
 auto PageBackgroundChangeController::commitPageSizeChange(const size_t pageNum, const PaperSize& pageSize)
         -> std::unique_ptr<UndoAction> {
@@ -247,6 +248,7 @@ auto PageBackgroundChangeController::commitPageSizeChange(const size_t pageNum, 
     const double origH = page->getHeight();
     BackgroundImage origBackgroundImage = page->getBackgroundImage();
     const size_t origPdfPage = page->getPdfPageNr();
+    const PdfMarginConfig origPdfMargins = page->getPdfMargins();
     PageType origType = page->getBackgroundType();
 
     page->setSize(pageSize.width, pageSize.height);
@@ -254,7 +256,7 @@ auto PageBackgroundChangeController::commitPageSizeChange(const size_t pageNum, 
 
     control->firePageSizeChanged(pageNr);
     return std::make_unique<PageBackgroundChangedUndoAction>(page, origType, origPdfPage, origBackgroundImage, origW,
-                                                             origH);
+                                                             origH, origPdfMargins);
 }
 
 void PageBackgroundChangeController::askForImageBackground(std::function<void(BackgroundImage)> callback) {
@@ -289,9 +291,10 @@ void PageBackgroundChangeController::copyBackgroundFromOtherPage(PageRef target,
     target->setBackgroundType(bg);
 
     if (bg.isPdfPage()) {
-        // If PDF: Copy PDF Page and its size
+        // If PDF: Copy PDF Page, its size, and any non-destructive PDF margins
         target->setSize(source->getWidth(), source->getHeight());
         target->setBackgroundPdfPageNr(source->getPdfPageNr());
+        target->setPdfMargins(source->getPdfMargins());
     } else if (bg.isImagePage()) {
         // If Image: Copy the Image and its size
         target->setSize(source->getWidth(), source->getHeight());

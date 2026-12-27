@@ -162,4 +162,32 @@ TEST(PdfPageMarginTest, RegularPageLeftExpansionShiftsElementsAndRestoresCleanly
     EXPECT_DOUBLE_EQ(strokePtr->getPoint(0).x, 120.0);
 }
 
+TEST(PdfPageMarginTest, CopiedPdfBackgroundPreservesMarginsOnSubsequentExpand) {
+    constexpr double STEP_PT = 50.0 * (72.0 / 25.4);
+    XojPage source(595.0, 842.0);
+    source.setBackgroundPdfPageNr(0);
+
+    PdfMarginConfig initial;
+    initial.right = 300.0;
+    initial.backgroundType = PageType{PageTypeFormat::Graph};
+    PdfPageMarginUndoAction::applyMarginsToPage(source, initial);
+
+    // Mirror PageBackgroundChangeController::copyBackgroundFromOtherPage
+    XojPage target(source.getWidth(), source.getHeight());
+    target.setBackgroundType(source.getBackgroundType());
+    target.setSize(source.getWidth(), source.getHeight());
+    target.setBackgroundPdfPageNr(source.getPdfPageNr());
+    target.setPdfMargins(source.getPdfMargins());
+
+    EXPECT_DOUBLE_EQ(target.getWidth(), 895.0);
+    EXPECT_EQ(target.getPdfMargins(), initial);
+
+    // Subsequent quick-expand right must keep native width = 595.0 (no dead gap)
+    PdfMarginConfig expanded = target.getPdfMargins();
+    expanded.right += STEP_PT;
+    PdfPageMarginUndoAction::applyMarginsToPage(target, expanded.sanitized());
+    EXPECT_NEAR(target.getWidth(), 595.0 + 300.0 + STEP_PT, 1e-6);
+    EXPECT_NEAR(target.getPdfMargins().right, 300.0 + STEP_PT, 1e-6);
+}
+
 }  // namespace
