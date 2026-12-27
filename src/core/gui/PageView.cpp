@@ -1014,18 +1014,22 @@ void XojPageView::drawLoadingPage(cairo_t* cr) {
 }
 
 bool XojPageView::displayLinkPopover(std::shared_ptr<XojPdfPage> page, double pageX, double pageY) {
-    // Search for selected link
+    const double pdfOffsetX = this->getPage()->getPdfMargins().left;
+    const double pdfX = pageX - pdfOffsetX;
+
+    // Search for selected link in native PDF coordinates
     const auto links = page->getLinks();
 
     for (auto&& [rect, action]: links) {
         std::shared_ptr<const LinkDestination> dest = action->getDestination();
 
-        if (!(rect.x1 <= pageX && pageX <= rect.x2 && rect.y1 <= pageY && pageY <= rect.y2)) {
+        if (!(rect.x1 <= pdfX && pdfX <= rect.x2 && rect.y1 <= pageY && pageY <= rect.y2)) {
             continue;
         }
 
+        XojPdfRectangle displayRect{rect.x1 + pdfOffsetX, rect.y1, rect.x2 + pdfOffsetX, rect.y2};
         GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
-        GtkWidget* popover = makePopover(rect, box);
+        GtkWidget* popover = makePopover(displayRect, box);
 
         if (auto uriOpt = dest->getURI()) {
             const std::string& uri = uriOpt.value();

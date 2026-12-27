@@ -75,12 +75,13 @@ auto HybridPdfExport::createPdf(fs::path const& file, const PageRangeVector& ran
         for (size_t i = e.first; i <= max; i++) {
 
             PageRef p = doc->getPage(i);
-            if (p->isAnnotated() || p->getPdfPageNr() == npos) {
-                // Pages with only a PDF background and no annotations will be copied directly
+            const auto& margins = p->getPdfMargins();
+            if (p->isAnnotated() || p->getPdfPageNr() == npos || margins.hasMargins()) {
+                // Pages with only a PDF background, no margins, and no annotations will be copied directly
                 exportPage(i, false /* omit background if PDF */);
-                overlayToBackgroundIndex.push_back({true, doc->getPage(i)->getPdfPageNr()});
+                overlayToBackgroundIndex.push_back({true, p->getPdfPageNr(), margins});
             } else {
-                overlayToBackgroundIndex.push_back({false, doc->getPage(i)->getPdfPageNr()});
+                overlayToBackgroundIndex.push_back({false, p->getPdfPageNr(), margins});
             }
 
             if (this->progressListener) {
@@ -104,13 +105,14 @@ auto HybridPdfExport::createPdf(fs::path const& file, bool progressiveMode) -> b
 auto HybridPdfExport::countOccurrences(size_t backgroundPageCount, const std::vector<OutputPageInfo>& outputPageInfos)
         -> std::vector<Occurrences> {
     std::vector<Occurrences> occurrences(backgroundPageCount);
-    for (auto [hasOverlay, n]: outputPageInfos) {
+    for (const auto& info: outputPageInfos) {
+        const auto n = info.pdfBackgroundPageNumber;
         if (n != npos) {
             if (n >= backgroundPageCount) {
                 throw std::out_of_range(_("PDF page number is out of range"));
             }
             occurrences[n].number++;
-            occurrences[n].hasOverlay = occurrences[n].hasOverlay | hasOverlay;
+            occurrences[n].hasOverlay = occurrences[n].hasOverlay | info.hasOverlay;
         }
     }
     return occurrences;

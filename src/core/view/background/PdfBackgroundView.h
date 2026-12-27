@@ -15,7 +15,8 @@
 
 #include <cairo.h>  // for cairo_t
 
-#include "BackgroundView.h"  // for BackgroundView
+#include "BackgroundView.h"         // for BackgroundView
+#include "model/PdfMarginConfig.h"  // for PdfMarginConfig
 
 class PdfCache;
 
@@ -24,7 +25,8 @@ namespace view {
 
 class PdfBackgroundView: public BackgroundView {
 public:
-    PdfBackgroundView(double pageWidth, double pageHeight, size_t pageNo, PdfCache* pdfCache = nullptr);
+    PdfBackgroundView(double pageWidth, double pageHeight, size_t pageNo, PdfCache* pdfCache = nullptr,
+                      PdfMarginConfig margins = {}, bool showRuling = true);
     virtual ~PdfBackgroundView() = default;
 
     /**
@@ -32,9 +34,22 @@ public:
      */
     void draw(cairo_t* cr) const override;
 
+    /**
+     * @brief Draws only the margin region background (leaving the PDF area untouched/transparent).
+     */
+    static void drawMarginBackground(cairo_t* cr, double pageWidth, double pageHeight, const PdfMarginConfig& margins,
+                                     bool showRuling);
+
+    /**
+     * @brief Draws subtle separator lines along the edges between the PDF region and any active margins.
+     */
+    static void drawMarginSeparator(cairo_t* cr, double pageWidth, double pageHeight, const PdfMarginConfig& margins);
+
 private:
     size_t pageNo;
     PdfCache* pdfCache = nullptr;
+    PdfMarginConfig margins;
+    bool showRuling = true;
 };
 
 };  // namespace view

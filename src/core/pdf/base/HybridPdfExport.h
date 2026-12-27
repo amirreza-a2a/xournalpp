@@ -14,7 +14,8 @@
 #include <cstddef>  // for size_t
 #include <sstream>
 
-#include "util/ElementRange.h"  // for PageRangeVector
+#include "model/PdfMarginConfig.h"  // for PdfMarginConfig
+#include "util/ElementRange.h"      // for PageRangeVector
 
 #include "XojCairoPdfExport.h"  // for XojPdfExport
 #include "filesystem.h"         // for path
@@ -34,6 +35,7 @@ public:
     struct OutputPageInfo {
         bool hasOverlay;
         size_t pdfBackgroundPageNumber;
+        PdfMarginConfig margins{};
     };
     /// Occurrences of a given background page
     struct Occurrences {

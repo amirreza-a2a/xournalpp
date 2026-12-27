@@ -29,6 +29,59 @@ QPdfExport::QPdfExport(const Document* doc, ProgressListener* progressListener):
 
 QPdfExport::~QPdfExport() = default;
 
+static QPDFObjectHandle::Rectangle expandRectForMargins(const QPDFObjectHandle::Rectangle& rect,
+                                                        const PdfMarginConfig& margins, int rotate) {
+    QPDFObjectHandle::Rectangle out = rect;
+    switch (rotate) {
+        case 90:
+            out.lly -= margins.left;
+            out.ury += margins.right;
+            out.urx += margins.bottom;
+            break;
+        case 180:
+            out.urx += margins.left;
+            out.llx -= margins.right;
+            out.ury += margins.bottom;
+            break;
+        case 270:
+            out.ury += margins.left;
+            out.lly -= margins.right;
+            out.llx -= margins.bottom;
+            break;
+        case 0:
+        default:
+            out.llx -= margins.left;
+            out.urx += margins.right;
+            out.lly -= margins.bottom;
+            break;
+    }
+    return out;
+}
+
+static void applyPdfPageMargins(QPDFPageObjectHelper& page, const PdfMarginConfig& margins) {
+    if (!margins.hasMargins()) {
+        return;
+    }
+
+    int rotate = 0;
+    if (auto rotObj = page.getAttribute("/Rotate", true); rotObj.isInteger()) {
+        rotate = static_cast<int>(rotObj.getIntValue() % 360);
+        if (rotate < 0) {
+            rotate += 360;
+        }
+    }
+
+    const auto expandedCrop = expandRectForMargins(page.getCropBox().getArrayAsRectangle(), margins, rotate);
+    auto expandedMedia = page.getMediaBox().getArrayAsRectangle();
+    expandedMedia.llx = std::min(expandedMedia.llx, expandedCrop.llx);
+    expandedMedia.lly = std::min(expandedMedia.lly, expandedCrop.lly);
+    expandedMedia.urx = std::max(expandedMedia.urx, expandedCrop.urx);
+    expandedMedia.ury = std::max(expandedMedia.ury, expandedCrop.ury);
+
+    page.getObjectHandle().replaceKey("/MediaBox", QPDFObjectHandle::newFromRectangle(expandedMedia));
+    page.getObjectHandle().replaceKey("/CropBox", QPDFObjectHandle::newFromRectangle(expandedCrop));
+}
+
 static void reorderBackgrounds(QPDF& background, const std::vector<HybridPdfExport::OutputPageInfo>& outputPageInfos) {
     auto pageHelper = QPDFPageDocumentHelper(background);
     // We may need to shuffle the pages around: Remember the original pages addresses.
@@ -105,10 +158,11 @@ bool QPdfExport::overlayAndSave(const fs::path& saveDestination, std::stringstre
 
         auto outputPages = QPDFPageDocumentHelper(background).getAllPages();
         for (size_t n = 0, overlayPagesConsumed = 0; n < outputPageInfos.size(); n++) {
-            auto [hasOverlay, bgIndex] = outputPageInfos[n];
+            const auto& [hasOverlay, bgIndex, margins] = outputPageInfos[n];
             if (hasOverlay) {
                 if (bgIndex != npos) {
                     auto page = QPDFPageObjectHelper(background.getAllPages()[n]);
+                    applyPdfPageMargins(page, margins);
                     // See qpdf/examples/pdf-overlay-page.cc
 
                     // Find a unique resource name for the new form XObject

@@ -34,6 +34,12 @@ auto SearchControl::search(const std::string& text, size_t index, size_t* occurr
 
         if (this->pdf) {
             this->results = this->pdf->findText(text);
+            if (const double offsetX = this->page->getPdfMargins().left; offsetX != 0.0) {
+                for (auto& r: this->results) {
+                    r.x1 += offsetX;
+                    r.x2 += offsetX;
+                }
+            }
         }
 
         for (Layer* l: this->page->getLayers()) {
