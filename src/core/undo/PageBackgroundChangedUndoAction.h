@@ -16,6 +16,7 @@
 #include "model/BackgroundImage.h"  // for BackgroundImage
 #include "model/PageRef.h"          // for PageRef
 #include "model/PageType.h"         // for PageType
+#include "model/PdfMarginConfig.h"  // for PdfMarginConfig
 #include "util/Util.h"              // for npos
 
 #include "UndoAction.h"  // for UndoAction
@@ -26,7 +27,8 @@ class Control;
 class PageBackgroundChangedUndoAction: public UndoAction {
 public:
     PageBackgroundChangedUndoAction(const PageRef& page, const PageType& origType, size_t origPdfPage,
-                                    BackgroundImage origBackgroundImage, double origW, double origH);
+                                    BackgroundImage origBackgroundImage, double origW, double origH,
+                                    PdfMarginConfig origPdfMargins = {});
     ~PageBackgroundChangedUndoAction() override;
 
 public:
@@ -41,10 +43,12 @@ private:
     BackgroundImage origBackgroundImage;
     double origW;
     double origH;
+    PdfMarginConfig origPdfMargins;
 
     PageType newType;
     size_t newPdfPage = npos;
     BackgroundImage newBackgroundImage;
     double newW = 0;
     double newH = 0;
+    PdfMarginConfig newPdfMargins;
 };
