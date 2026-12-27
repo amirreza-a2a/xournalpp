@@ -100,4 +100,66 @@ TEST(PdfPageMarginTest, ApplyMarginsExpandsPageAndShiftsElementsOnLeftMargin) {
     EXPECT_FALSE(page.getPdfMargins().hasMargins());
 }
 
+TEST(PdfPageMarginTest, IncrementalQuickExpandAccumulatesMarginsAndShiftsElements) {
+    constexpr double STEP_PT = 50.0 * (72.0 / 25.4);
+    XojPage page(595.0, 842.0);
+    page.setBackgroundPdfPageNr(0);
+
+    auto stroke = std::make_unique<Stroke>();
+    stroke->addPoint(Point(50.0, 75.0));
+    const Stroke* strokePtr = stroke.get();
+    page.getLayers().front()->addElement(std::move(stroke));
+
+    // Quick-expand Left once, then Right once, then Bottom once
+    PdfMarginConfig m1 = page.getPdfMargins();
+    m1.left += STEP_PT;
+    PdfPageMarginUndoAction::applyMarginsToPage(page, m1.sanitized());
+    EXPECT_NEAR(page.getWidth(), 595.0 + STEP_PT, 1e-6);
+    EXPECT_NEAR(strokePtr->getPoint(0).x, 50.0 + STEP_PT, 1e-6);
+
+    PdfMarginConfig m2 = page.getPdfMargins();
+    m2.right += STEP_PT;
+    PdfPageMarginUndoAction::applyMarginsToPage(page, m2.sanitized());
+    EXPECT_NEAR(page.getWidth(), 595.0 + 2.0 * STEP_PT, 1e-6);
+    EXPECT_NEAR(strokePtr->getPoint(0).x, 50.0 + STEP_PT, 1e-6);
+
+    PdfMarginConfig m3 = page.getPdfMargins();
+    m3.bottom += STEP_PT;
+    PdfPageMarginUndoAction::applyMarginsToPage(page, m3.sanitized());
+    EXPECT_NEAR(page.getHeight(), 842.0 + STEP_PT, 1e-6);
+    EXPECT_NEAR(strokePtr->getPoint(0).y, 75.0, 1e-6);
+}
+
+TEST(PdfPageMarginTest, RegularPageLeftExpansionShiftsElementsAndRestoresCleanly) {
+    constexpr double STEP_PT = 50.0 * (72.0 / 25.4);
+    XojPage page(595.0, 842.0);
+    page.setBackgroundType(PageType{PageTypeFormat::Lined});
+
+    auto stroke = std::make_unique<Stroke>();
+    stroke->addPoint(Point(120.0, 180.0));
+    const Stroke* strokePtr = stroke.get();
+    page.getLayers().front()->addElement(std::move(stroke));
+
+    // Simulate regular-page Left quick-expand
+    page.setSize(page.getWidth() + STEP_PT, page.getHeight());
+    for (Layer* layer: page.getLayers()) {
+        for (const auto& elem: layer->getElements()) {
+            elem->move(STEP_PT, 0.0);
+        }
+    }
+    EXPECT_NEAR(page.getWidth(), 595.0 + STEP_PT, 1e-6);
+    EXPECT_NEAR(strokePtr->getPoint(0).x, 120.0 + STEP_PT, 1e-6);
+    EXPECT_FALSE(page.getPdfMargins().hasMargins());
+
+    // Simulate undo (restore size & reverse shift)
+    page.setSize(595.0, 842.0);
+    for (Layer* layer: page.getLayers()) {
+        for (const auto& elem: layer->getElements()) {
+            elem->move(-STEP_PT, 0.0);
+        }
+    }
+    EXPECT_DOUBLE_EQ(page.getWidth(), 595.0);
+    EXPECT_DOUBLE_EQ(strokePtr->getPoint(0).x, 120.0);
+}
+
 }  // namespace

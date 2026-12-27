@@ -22,6 +22,7 @@
 #include "control/tools/EditSelection.h"         // for EditSelection
 #include "control/zoom/ZoomControl.h"            // for ZoomControl
 #include "gui/MainWindow.h"                      // for MainWindow
+#include "gui/PageExpandOverlay.h"               // for PageExpandOverlay
 #include "gui/PdfFloatingToolbox.h"              // for PdfFloatingToolbox
 #include "gui/inputdevices/GeometryToolInputHandler.h"  // for GeometryToolInputHandler
 #include "gui/inputdevices/HandRecognition.h"    // for HandRecognition
@@ -405,6 +406,10 @@ void XournalView::pageSelected(size_t page) {
 
     control->updateBackgroundSizeButton();
 
+    if (auto* win = control->getWindow(); win && win->getPageExpandOverlay()) {
+        win->getPageExpandOverlay()->updatePositions();
+    }
+
     if (control->getSettings()->isEagerPageCleanup()) {
         this->cleanupBufferCache();
     }
@@ -718,7 +723,12 @@ void XournalView::repaintSelection(bool evenWithoutSelection) {
     gtk_widget_queue_draw(this->widget.get());
 }
 
-void XournalView::layoutPages() { this->getLayout()->recalculate(); }
+void XournalView::layoutPages() {
+    this->getLayout()->recalculate();
+    if (auto* win = control->getWindow(); win && win->getPageExpandOverlay()) {
+        win->getPageExpandOverlay()->updatePositions();
+    }
+}
 
 auto XournalView::getDisplayHeight() const -> int {
     GtkAllocation allocation = {0};

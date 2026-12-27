@@ -31,6 +31,7 @@
 #include "model/DocumentListener.h"                 // for DocumentListener
 #include "model/GeometryTool.h"                     // for GeometryTool
 #include "model/PageRef.h"                          // for PageRef
+#include "model/PdfMarginConfig.h"                  // for PdfMarginConfig
 #include "undo/UndoRedoHandler.h"                   // for UndoRedoHandler (ptr only)
 
 #include "ClipboardHandler.h"  // for ClipboardListener
@@ -71,6 +72,7 @@ class XojPdfRectangle;
 class ActionDatabase;
 class NavigationHistory;
 class ProgressListener;
+enum class PageExpandDirection : unsigned char;
 
 class Control:
         public ToolListener,
@@ -206,6 +208,10 @@ public:
     void paperFormat();
     void changePageBackgroundColor();
     void pdfPageMargins();
+    void expandCurrentPage(PageExpandDirection dir);
+    void openPageExpandDialog();
+    void setShowPageExpandHandles(bool enabled);
+    [[nodiscard]] bool isShowPageExpandHandles() const noexcept { return showPageExpandHandles; }
     void updateBackgroundSizeButton();
 
     /**
@@ -552,6 +558,9 @@ private:
     std::unique_ptr<ActionDatabase> actionDB;
     template <Action a>
     friend struct ActionProperties;
+
+    bool showPageExpandHandles = true;
+    std::optional<PdfMarginConfig> lastPdfMarginStyle;
 
     // Keep after the ActionDatabase so it is destroyed first: ~AudioController refers to the ActionDatabase
     std::unique_ptr<AudioController> audioController;
