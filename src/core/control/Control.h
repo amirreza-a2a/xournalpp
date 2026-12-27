@@ -205,6 +205,7 @@ public:
     void paperTemplate();
     void paperFormat();
     void changePageBackgroundColor();
+    void pdfPageMargins();
     void updateBackgroundSizeButton();
 
     /**
