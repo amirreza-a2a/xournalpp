@@ -24,6 +24,7 @@
 #include "Layer.h"            // for Layer, Layer::Index
 #include "PageHandler.h"      // for PageHandler
 #include "PageType.h"         // for PageType
+#include "PdfMarginConfig.h"  // for PdfMarginConfig
 
 class XojPage: public PageHandler {
 public:
@@ -56,6 +57,9 @@ public:
     double getHeight() const;
 
     size_t getPdfPageNr() const;
+
+    void setPdfMargins(const PdfMarginConfig& margins);
+    const PdfMarginConfig& getPdfMargins() const;
 
     bool isAnnotated() const;
 
@@ -118,6 +122,11 @@ private:
      * If the page has a PDF background, the page number of the PDF Page
      */
     size_t pdfBackgroundPage = npos;
+
+    /**
+     * Non-destructive margin configuration for PDF background pages
+     */
+    PdfMarginConfig pdfMargins;
 
     /**
      * The background color if the background type is plain

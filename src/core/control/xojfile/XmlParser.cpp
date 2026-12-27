@@ -18,7 +18,8 @@
 #include "control/xojfile/XmlAttrs.h"                  // for XmlAttrs
 #include "control/xojfile/XmlParserHelper.h"           // for getAttrib...
 #include "control/xojfile/XmlTags.h"                   // for XmlTags
-#include "model/PageType.h"                            // for PageType
+#include "model/PageType.h"
+#include "model/PdfMarginConfig.h"                            // for PageType
 #include "model/Point.h"                               // for Point
 #include "model/Stroke.h"                              // for StrokeTool, StrokeCapStyle
 #include "model/TextAlignment.h"                       // for TextAlignment
@@ -332,6 +333,31 @@ void XmlParser::parseBgPdf(const XmlParserHelper::AttributeMap& attributeMap) {
             XmlParserHelper::getAttribMandatory<size_t>(xoj::xml_attrs::PAGE_NUMBER_STR, attributeMap, 1) - 1;
 
     this->builder.setBgPdf(pageno);
+
+    const auto optLeft = XmlParserHelper::getAttrib<double>(xoj::xml_attrs::PDF_MARGIN_LEFT_STR, attributeMap);
+    const auto optRight = XmlParserHelper::getAttrib<double>(xoj::xml_attrs::PDF_MARGIN_RIGHT_STR, attributeMap);
+    const auto optBottom = XmlParserHelper::getAttrib<double>(xoj::xml_attrs::PDF_MARGIN_BOTTOM_STR, attributeMap);
+    if (optLeft || optRight || optBottom) {
+        PdfMarginConfig margins;
+        margins.left = optLeft.value_or(0.0);
+        margins.right = optRight.value_or(0.0);
+        margins.bottom = optBottom.value_or(0.0);
+        if (const auto optStyle = XmlParserHelper::getAttrib<std::string_view>(xoj::xml_attrs::PDF_MARGIN_STYLE_STR, attributeMap)) {
+            margins.backgroundType.format = PageTypeHandler::getPageTypeFormatForString(*optStyle);
+        }
+        if (const auto optConfig = XmlParserHelper::getAttrib<std::string_view>(xoj::xml_attrs::PDF_MARGIN_CONFIG_STR, attributeMap)) {
+            margins.backgroundType.config = std::string(*optConfig);
+        }
+        if (const auto optColor = XmlParserHelper::getAttrib<std::string_view>(xoj::xml_attrs::PDF_MARGIN_COLOR_STR, attributeMap)) {
+            if (const auto parsed = XmlParserHelper::parseColorCode(*optColor)) {
+                margins.backgroundColor = *parsed;
+            }
+        }
+        if (const auto optSep = XmlParserHelper::getAttrib<int>(xoj::xml_attrs::PDF_MARGIN_SEPARATOR_STR, attributeMap)) {
+            margins.drawSeparatorLine = (*optSep != 0);
+        }
+        this->builder.setBgPdfMargins(margins);
+    }
 }
 
 void XmlParser::parseLayerTag(const XmlParserHelper::AttributeMap& attributeMap) {

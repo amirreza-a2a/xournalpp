@@ -95,6 +95,7 @@ private:
     void setBgPixmap(bool attach, const fs::path& filename) override;
     void setBgPixmapCloned(size_t pageNr) override;
     void setBgPdf(size_t pageno) override;
+    void setBgPdfMargins(const PdfMarginConfig& margins) override;
     void loadBgPdf(bool attach, const fs::path& filename) override;
     void addLayer(const std::optional<std::string_view>& name) override;
     void finalizeLayer() override;
