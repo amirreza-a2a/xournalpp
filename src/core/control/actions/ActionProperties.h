@@ -570,6 +570,10 @@ template <>
 struct ActionProperties<Action::PAPER_BACKGROUND_COLOR> {
     static void callback(GSimpleAction*, GVariant*, Control* ctrl) { ctrl->changePageBackgroundColor(); }
 };
+template <>
+struct ActionProperties<Action::PDF_PAGE_MARGINS> {
+    static void callback(GSimpleAction*, GVariant*, Control* ctrl) { ctrl->pdfPageMargins(); }
+};
 
 
 /** Tool menu **/

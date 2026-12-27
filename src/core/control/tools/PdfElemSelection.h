@@ -98,10 +98,13 @@ private:
 
     size_t selectionPageNr = npos;
 
-    /// The selection bounds. Note that this does not necessarily correspond to
-    /// a rectangle--it may also indicate start and end positions of a linear
-    /// text selection.
+    /// The selection bounds in native PDF coordinates (shifted by -pdfOffsetX).
+    /// Note that this does not necessarily correspond to a rectangle--it may also
+    /// indicate start and end positions of a linear text selection.
     XojPdfRectangle bounds;
+
+    /// Horizontal offset of the PDF background caused by a non-destructive left margin.
+    double pdfOffsetX = 0.0;
 
     bool finalized;
 

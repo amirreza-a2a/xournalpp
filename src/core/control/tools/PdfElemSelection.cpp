@@ -1,7 +1,8 @@
 #include "PdfElemSelection.h"
 
 #include <algorithm>  // for max, min
-#include <limits>   // for numeric_limits
+#include <cmath>      // for lround
+#include <limits>     // for numeric_limits
 #include <memory>   // for __shared_ptr_access
 #include <utility>  // for move
 
@@ -26,7 +27,11 @@ PdfElemSelection::PdfElemSelection(double x, double y, Control* control):
         finalized(false),
         viewPool(std::make_shared<xoj::util::DispatchPool<xoj::view::PdfElementSelectionView>>()) {
 
-    if (auto pNr = control->getCurrentPage()->getPdfPageNr(); pNr != npos) {
+    if (auto currentPage = control->getCurrentPage(); currentPage && currentPage->getPdfPageNr() != npos) {
+        const auto pNr = currentPage->getPdfPageNr();
+        this->pdfOffsetX = currentPage->getPdfMargins().left;
+        this->bounds = {x - this->pdfOffsetX, y, x - this->pdfOffsetX, y};
+
         Document* doc = control->getDocument();
         doc->lock_shared();
         this->pdf = doc->getPdfPage(pNr);
@@ -59,6 +64,15 @@ bool PdfElemSelection::finalizeSelection(XojPdfPageSelectionStyle style) {
     XojPdfPage::TextSelection selection = this->pdf->selectTextLines(this->bounds, style);
     this->selectedTextRegion = std::move(selection.region);
     this->selectedTextRects = std::move(selection.rects);
+    if (this->pdfOffsetX != 0.0) {
+        if (this->selectedTextRegion) {
+            cairo_region_translate(this->selectedTextRegion.get(), static_cast<int>(std::lround(this->pdfOffsetX)), 0);
+        }
+        for (auto& r: this->selectedTextRects) {
+            r.x1 += this->pdfOffsetX;
+            r.x2 += this->pdfOffsetX;
+        }
+    }
     this->selectedText = this->pdf->selectText(this->bounds, style);
     // Informs the windowing system of the selection -- i.e. for accessibility purposes
     gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_PRIMARY), this->selectedText.c_str(),
@@ -89,8 +103,8 @@ void PdfElemSelection::currentPos(double x, double y, XojPdfPageSelectionStyle s
         return;
     }
 
-    // Update the end position
-    this->bounds.x2 = x;
+    // Update the end position in native PDF coordinates
+    this->bounds.x2 = x - this->pdfOffsetX;
     this->bounds.y2 = y;
     Range rg = getRegionBbox();
 
@@ -100,11 +114,15 @@ void PdfElemSelection::currentPos(double x, double y, XojPdfPageSelectionStyle s
         case XojPdfPageSelectionStyle::Word:
         case XojPdfPageSelectionStyle::Line:
             this->selectedTextRegion.reset(this->pdf->selectTextRegion(this->bounds, style), xoj::util::adopt);
+            if (this->pdfOffsetX != 0.0 && this->selectedTextRegion) {
+                cairo_region_translate(this->selectedTextRegion.get(),
+                                       static_cast<int>(std::lround(this->pdfOffsetX)), 0);
+            }
             break;
         case XojPdfPageSelectionStyle::Area: {
             cairo_rectangle_int_t rect;
-            rect.x = floor_cast<int>(std::min(bounds.x1, bounds.x2));
-            rect.width = ceil_cast<int>(std::max(bounds.x1, bounds.x2)) - rect.x;
+            rect.x = floor_cast<int>(std::min(bounds.x1, bounds.x2) + this->pdfOffsetX);
+            rect.width = ceil_cast<int>(std::max(bounds.x1, bounds.x2) + this->pdfOffsetX) - rect.x;
             rect.y = floor_cast<int>(std::min(bounds.y1, bounds.y2));
             rect.height = ceil_cast<int>(std::max(bounds.y1, bounds.y2)) - rect.y;
             this->selectedTextRegion.reset(cairo_region_create_rectangle(&rect), xoj::util::adopt);

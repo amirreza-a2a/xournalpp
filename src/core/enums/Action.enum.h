@@ -101,6 +101,7 @@ enum class Action : size_t {
     DELETE_PAGE,
     PAPER_FORMAT,
     PAPER_BACKGROUND_COLOR,
+    PDF_PAGE_MARGINS,
 
     // Menu Tools
     SELECT_TOOL,

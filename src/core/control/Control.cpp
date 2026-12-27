@@ -53,6 +53,7 @@
 #include "gui/dialog/FormatDialog.h"                             // for Form...
 #include "gui/dialog/GotoDialog.h"                               // for Goto...
 #include "gui/dialog/PageTemplateDialog.h"                       // for Page...
+#include "gui/dialog/PdfMarginDialog.h"                          // for PdfM...
 #include "gui/dialog/SelectBackgroundColorDialog.h"              // for Sele...
 #include "gui/dialog/SelectOpacityDialog.h"                      // for Opac...
 #include "gui/dialog/SettingsDialog.h"                           // for Sett...
@@ -95,6 +96,7 @@
 #include "undo/InsertUndoAction.h"                               // for Inse...
 #include "undo/MoveSelectionToLayerUndoAction.h"                 // for Move...
 #include "undo/PageSizeChangeUndoAction.h"                       // for PageSizeChangeUndoAction
+#include "undo/PdfPageMarginUndoAction.h"                        // for PdfPageMarginUndoAction
 #include "undo/SwapUndoAction.h"                                 // for SwapUndoAction
 #include "undo/UndoAction.h"                                     // for Undo...
 #include "util/Assert.h"                                         // for xoj_assert
@@ -972,6 +974,7 @@ void Control::updateBackgroundSizeButton() {
     this->actionDB->enableAction(Action::PAPER_BACKGROUND_COLOR, !bg.isSpecial());
     // PDF page size is defined, you cannot change it
     this->actionDB->enableAction(Action::PAPER_FORMAT, !bg.isPdfPage());
+    this->actionDB->enableAction(Action::PDF_PAGE_MARGINS, bg.isPdfPage());
 }
 
 void Control::paperTemplate() {
@@ -1027,6 +1030,56 @@ void Control::changePageBackgroundColor() {
         ctrl->firePageChanged(pNr);
     });
     dlg.show(GTK_WINDOW(this->win->getWindow()));
+}
+
+void Control::pdfPageMargins() {
+    auto const& currentPage = getCurrentPage();
+    if (!currentPage || !currentPage->getBackgroundType().isPdfPage()) {
+        return;
+    }
+    clearSelectionEndText();
+
+    auto popup = xoj::popup::PopupWindowWrapper<xoj::popup::PdfMarginDialog>(
+            currentPage->getPdfMargins(),
+            [ctrl = this, currentPage](const PdfMarginConfig& newMargins, bool applyToAllPdfPages) {
+                const PdfMarginConfig sanitized = newMargins.sanitized();
+                std::vector<PdfPageMarginUndoAction::PageState> undoEntries;
+                std::vector<size_t> changedPageIndices;
+
+                ctrl->doc->lock();
+                const size_t pageCount = ctrl->doc->getPageCount();
+                auto applyTo = [&](const PageRef& page, size_t idx) {
+                    if (!page || !page->getBackgroundType().isPdfPage()) {
+                        return;
+                    }
+                    if (page->getPdfMargins() == sanitized) {
+                        return;
+                    }
+                    undoEntries.push_back({page, page->getWidth(), page->getHeight(), page->getPdfMargins()});
+                    PdfPageMarginUndoAction::applyMarginsToPage(*page, sanitized);
+                    changedPageIndices.push_back(idx);
+                };
+
+                if (applyToAllPdfPages) {
+                    for (size_t i = 0; i < pageCount; ++i) {
+                        applyTo(ctrl->doc->getPage(i), i);
+                    }
+                } else {
+                    const size_t idx = ctrl->doc->indexOf(currentPage);
+                    if (idx != npos && idx < pageCount) {
+                        applyTo(currentPage, idx);
+                    }
+                }
+                ctrl->doc->unlock();
+
+                if (!undoEntries.empty()) {
+                    ctrl->undoRedo->addUndoAction(std::make_unique<PdfPageMarginUndoAction>(std::move(undoEntries)));
+                    for (size_t idx: changedPageIndices) {
+                        ctrl->firePageSizeChanged(idx);
+                    }
+                }
+            });
+    popup.show(GTK_WINDOW(this->win->getWindow()));
 }
 
 void Control::setViewPairedPages(bool enabled) {

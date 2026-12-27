@@ -35,6 +35,13 @@ constexpr auto COLOR_STR = u8"color";  // also in stroke, text and link
 constexpr auto DOMAIN_STR = u8"domain";
 constexpr auto FILENAME_STR = u8"filename";
 constexpr auto PAGE_NUMBER_STR = u8"pageno";
+constexpr auto PDF_MARGIN_LEFT_STR = u8"marginLeft";
+constexpr auto PDF_MARGIN_RIGHT_STR = u8"marginRight";
+constexpr auto PDF_MARGIN_BOTTOM_STR = u8"marginBottom";
+constexpr auto PDF_MARGIN_STYLE_STR = u8"marginStyle";
+constexpr auto PDF_MARGIN_CONFIG_STR = u8"marginConfig";
+constexpr auto PDF_MARGIN_COLOR_STR = u8"marginColor";
+constexpr auto PDF_MARGIN_SEPARATOR_STR = u8"marginSeparator";
 
 // timestamp
 constexpr auto AUDIO_FILENAME_STR = u8"fn";  // also in stroke, text and audio

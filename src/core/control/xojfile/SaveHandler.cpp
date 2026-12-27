@@ -350,6 +350,24 @@ void SaveHandler::visitPage(XmlNode* root, ConstPageRef p, const Document* doc, 
             }
         }
         background->setAttrib(xoj::xml_attrs::PAGE_NUMBER_STR, p->getPdfPageNr() + 1);
+        if (const auto& margins = p->getPdfMargins(); margins.hasMargins()) {
+            if (margins.left > 0.0) {
+                background->setAttrib(xoj::xml_attrs::PDF_MARGIN_LEFT_STR, margins.left);
+            }
+            if (margins.right > 0.0) {
+                background->setAttrib(xoj::xml_attrs::PDF_MARGIN_RIGHT_STR, margins.right);
+            }
+            if (margins.bottom > 0.0) {
+                background->setAttrib(xoj::xml_attrs::PDF_MARGIN_BOTTOM_STR, margins.bottom);
+            }
+            background->setAttrib(xoj::xml_attrs::PDF_MARGIN_STYLE_STR,
+                                  PageTypeHandler::getStringForPageTypeFormat(margins.backgroundType.format));
+            if (!margins.backgroundType.config.empty()) {
+                background->setAttrib(xoj::xml_attrs::PDF_MARGIN_CONFIG_STR, margins.backgroundType.config);
+            }
+            background->setAttrib(xoj::xml_attrs::PDF_MARGIN_COLOR_STR, getColorStr(margins.backgroundColor));
+            background->setAttrib(xoj::xml_attrs::PDF_MARGIN_SEPARATOR_STR, margins.drawSeparatorLine ? 1 : 0);
+        }
     } else if (p->getBackgroundType().isImagePage()) {
         background->setAttrib(xoj::xml_attrs::TYPE_STR, BackgroundType::NAMES[BackgroundType::PIXMAP]);
 

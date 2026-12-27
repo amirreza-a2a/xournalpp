@@ -34,6 +34,7 @@ XojPage::XojPage(XojPage const& page):
         currentLayer(page.currentLayer),
         bgType(page.bgType),
         pdfBackgroundPage(page.pdfBackgroundPage),
+        pdfMargins(page.pdfMargins),
         backgroundColor(page.backgroundColor) {
     this->layer.reserve(page.layer.size());
     std::transform(begin(page.layer), end(page.layer), std::back_inserter(this->layer),
@@ -135,6 +136,10 @@ auto XojPage::getHeight() const -> double { return this->height; }
 
 auto XojPage::getPdfPageNr() const -> size_t { return this->pdfBackgroundPage; }
 
+void XojPage::setPdfMargins(const PdfMarginConfig& margins) { this->pdfMargins = margins.sanitized(); }
+
+auto XojPage::getPdfMargins() const -> const PdfMarginConfig& { return this->pdfMargins; }
+
 auto XojPage::isAnnotated() const -> bool {
     for (Layer* l: this->layer) {
         if (l->isAnnotated()) {
@@ -149,6 +154,7 @@ void XojPage::setBackgroundType(const PageType& bgType) {
 
     if (!bgType.isPdfPage()) {
         this->pdfBackgroundPage = npos;
+        this->pdfMargins = PdfMarginConfig{};
     }
     if (!bgType.isImagePage()) {
         this->backgroundImage.free();

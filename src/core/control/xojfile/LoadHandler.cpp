@@ -249,6 +249,8 @@ void LoadHandler::setBgPixmapCloned(size_t pageNr) {
 
 void LoadHandler::setBgPdf(size_t pageno) { this->page->setBackgroundPdfPageNr(pageno); }
 
+void LoadHandler::setBgPdfMargins(const PdfMarginConfig& margins) { this->page->setPdfMargins(margins); }
+
 void LoadHandler::loadBgPdf(bool attach, const fs::path& filename) {
     if (this->isGzFile || !attach) {
         // Resolve correct file path

@@ -24,7 +24,8 @@
 #include "util/Util.h"                      // for npos
 #include "util/i18n.h"                      // for _
 #include "util/serdesstream.h"              // for serdes_stream
-#include "view/DocumentView.h"              // for DocumentView
+#include "view/DocumentView.h"                  // for DocumentView
+#include "view/background/PdfBackgroundView.h"  // for PdfBackgroundView
 
 #include "config.h"      // for PROJECT_STRING
 #include "filesystem.h"  // for path
@@ -145,12 +146,33 @@ void XojCairoPdfExport::exportPage(size_t page, bool exportPdfBackground) {
 
     cairo_save(this->cr);
 
-    // For a better pdf quality, we use a dedicated pdf rendering
-    if (exportPdfBackground && p->getBackgroundType().isPdfPage() && (exportBackground != EXPORT_BACKGROUND_NONE)) {
-        auto pgNo = p->getPdfPageNr();
-        XojPdfPageSPtr popplerPage = doc->getPdfPage(pgNo);
+    const auto& margins = p->getPdfMargins();
+    const bool showMarginRuling = exportBackground > EXPORT_BACKGROUND_UNRULED;
 
-        popplerPage->renderForPrinting(cr);
+    if (p->getBackgroundType().isPdfPage() && (exportBackground != EXPORT_BACKGROUND_NONE)) {
+        if (margins.hasMargins()) {
+            xoj::view::PdfBackgroundView::drawMarginBackground(cr, p->getWidth(), p->getHeight(), margins,
+                                                               showMarginRuling);
+        }
+
+        // For a better pdf quality, we use a dedicated pdf rendering
+        if (exportPdfBackground) {
+            auto pgNo = p->getPdfPageNr();
+            XojPdfPageSPtr popplerPage = doc->getPdfPage(pgNo);
+
+            if (margins.left > 0.0) {
+                cairo_save(cr);
+                cairo_translate(cr, margins.left, 0.0);
+                popplerPage->renderForPrinting(cr);
+                cairo_restore(cr);
+            } else {
+                popplerPage->renderForPrinting(cr);
+            }
+        }
+
+        if (margins.hasMargins()) {
+            xoj::view::PdfBackgroundView::drawMarginSeparator(cr, p->getWidth(), p->getHeight(), margins);
+        }
     }
 
     xoj::view::BackgroundFlags flags;
