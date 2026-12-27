@@ -298,6 +298,16 @@ struct ActionProperties<Action::PRESENTATION_MODE> {
 };
 
 template <>
+struct ActionProperties<Action::SHOW_PAGE_EXPAND_HANDLES> {
+    using state_type = bool;
+    static state_type initialState(Control* ctrl) { return ctrl->isShowPageExpandHandles(); }
+    static void callback(GSimpleAction* ga, GVariant* p, Control* ctrl) {
+        g_simple_action_set_state(ga, p);
+        ctrl->setShowPageExpandHandles(g_variant_get_boolean(p));
+    }
+};
+
+template <>
 struct ActionProperties<Action::FULLSCREEN> {
     using state_type = bool;
     static constexpr state_type initialState(Control*) { return false; }

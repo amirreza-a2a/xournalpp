@@ -38,6 +38,7 @@ class ToolbarModel;
 class XournalView;
 class PdfFloatingToolbox;
 class FloatingToolbox;
+class PageExpandOverlay;
 class GladeSearchpath;
 class StatusBar;
 
@@ -92,6 +93,7 @@ public:
 
     PdfFloatingToolbox* getPdfToolbox() const;
     FloatingToolbox* getFloatingToolbox() const;
+    PageExpandOverlay* getPageExpandOverlay() const;
 
     void updateScrollbarSidebarPosition();
 
@@ -169,6 +171,7 @@ private:
 
     std::unique_ptr<PdfFloatingToolbox> pdfFloatingToolBox;
     std::unique_ptr<FloatingToolbox> floatingToolbox;
+    std::unique_ptr<PageExpandOverlay> pageExpandOverlay;
 
     // Toolbars
     std::unique_ptr<ToolMenuHandler> toolbar;

@@ -190,6 +190,10 @@
      <attribute name="accel">F5</attribute>
     </item>
     <item>
+     <attribute name="label" translatable="yes">Page E_xpand Handles</attribute>
+     <attribute name="action">win.show-page-expand-handles</attribute>
+    </item>
+    <item>
      <attribute name="label" translatable="yes">Fullscreen</attribute>
      <attribute name="action">win.fullscreen</attribute>
      <attribute name="accel">F11</attribute>

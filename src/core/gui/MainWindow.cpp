@@ -19,6 +19,7 @@
 #include "control/zoom/ZoomControl.h"                   // for ZoomControl
 #include "gui/FloatingToolbox.h"                        // for FloatingToolbox
 #include "gui/GladeGui.h"                               // for GladeGui
+#include "gui/PageExpandOverlay.h"                      // for PageExpandOverlay
 #include "gui/PdfFloatingToolbox.h"                     // for PdfFloatingToolbox
 #include "gui/SearchBar.h"                              // for SearchBar
 #include "gui/StatusBar.h"                              // for StatusBar
@@ -85,6 +86,9 @@ MainWindow::MainWindow(GladeSearchpath* gladeSearchPath, Control* control, GtkAp
     }
 
     initXournalWidget();
+
+    this->pageExpandOverlay = std::make_unique<PageExpandOverlay>(this, overlay);
+    this->pageExpandOverlay->setEnabled(control->isShowPageExpandHandles());
 
     setSidebarVisible(control->getSettings()->isSidebarVisible());
 
@@ -738,6 +742,8 @@ void MainWindow::loadMainCSS(GladeSearchpath* gladeSearchPath, const gchar* cssF
 PdfFloatingToolbox* MainWindow::getPdfToolbox() const { return this->pdfFloatingToolBox.get(); }
 
 FloatingToolbox* MainWindow::getFloatingToolbox() const { return this->floatingToolbox.get(); }
+
+PageExpandOverlay* MainWindow::getPageExpandOverlay() const { return this->pageExpandOverlay.get(); }
 
 void MainWindow::setDPI() const {
     if (auto dpi = this->getControl()->getSettings()->getDisplayDpi(); dpi == -1) {

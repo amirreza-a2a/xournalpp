@@ -41,7 +41,8 @@
 #include "control/xojfile/LoadHandler.h"                         // for Load...
 #include "control/zoom/ZoomControl.h"                            // for Zoom...
 #include "gui/FloatingToolbox.h"                                 // for Floa...
-#include "gui/MainWindow.h"                                      // for Main...
+#include "gui/MainWindow.h"
+#include "gui/PageExpandOverlay.h"                                      // for Main...
 #include "gui/PageView.h"                                        // for XojP...
 #include "gui/PdfFloatingToolbox.h"                              // for PdfF...
 #include "gui/SearchBar.h"                                       // for Sear...
@@ -1072,6 +1073,10 @@ void Control::pdfPageMargins() {
                 }
                 ctrl->doc->unlock();
 
+                if (sanitized.hasMargins()) {
+                    ctrl->lastPdfMarginStyle = sanitized;
+                }
+
                 if (!undoEntries.empty()) {
                     ctrl->undoRedo->addUndoAction(std::make_unique<PdfPageMarginUndoAction>(std::move(undoEntries)));
                     for (size_t idx: changedPageIndices) {
@@ -1080,6 +1085,114 @@ void Control::pdfPageMargins() {
                 }
             });
     popup.show(GTK_WINDOW(this->win->getWindow()));
+}
+
+void Control::expandCurrentPage(PageExpandDirection dir) {
+    constexpr double QUICK_EXPAND_STEP_PT = 50.0 * (72.0 / 25.4);  // 50 mm in PDF points
+
+    auto const& currentPage = getCurrentPage();
+    if (!currentPage) {
+        return;
+    }
+    clearSelectionEndText();
+
+    if (currentPage->getBackgroundType().isPdfPage()) {
+        PdfMarginConfig next = currentPage->getPdfMargins();
+        if (!next.hasMargins() && lastPdfMarginStyle.has_value()) {
+            next.backgroundType = lastPdfMarginStyle->backgroundType;
+            next.backgroundColor = lastPdfMarginStyle->backgroundColor;
+            next.drawSeparatorLine = lastPdfMarginStyle->drawSeparatorLine;
+        }
+        switch (dir) {
+            case PageExpandDirection::Left:
+                next.left += QUICK_EXPAND_STEP_PT;
+                break;
+            case PageExpandDirection::Right:
+                next.right += QUICK_EXPAND_STEP_PT;
+                break;
+            case PageExpandDirection::Bottom:
+                next.bottom += QUICK_EXPAND_STEP_PT;
+                break;
+        }
+        next = next.sanitized();
+
+        std::vector<PdfPageMarginUndoAction::PageState> undoEntries;
+        this->doc->lock();
+        const size_t idx = this->doc->indexOf(currentPage);
+        const size_t pageCount = this->doc->getPageCount();
+        if (idx != npos && idx < pageCount && !(currentPage->getPdfMargins() == next)) {
+            undoEntries.push_back(
+                    {currentPage, currentPage->getWidth(), currentPage->getHeight(), currentPage->getPdfMargins()});
+            PdfPageMarginUndoAction::applyMarginsToPage(*currentPage, next);
+        }
+        this->doc->unlock();
+
+        if (!undoEntries.empty()) {
+            this->undoRedo->addUndoAction(std::make_unique<PdfPageMarginUndoAction>(std::move(undoEntries)));
+            this->firePageSizeChanged(idx);
+        }
+        return;
+    }
+
+    // Regular (non-PDF) page: expand width or height directly and shift elements on Left expansion
+    this->doc->lock();
+    const size_t idx = this->doc->indexOf(currentPage);
+    const size_t pageCount = this->doc->getPageCount();
+    if (idx == npos || idx >= pageCount) {
+        this->doc->unlock();
+        return;
+    }
+
+    const double oldW = currentPage->getWidth();
+    const double oldH = currentPage->getHeight();
+    double newW = oldW;
+    double newH = oldH;
+    double shiftX = 0.0;
+
+    switch (dir) {
+        case PageExpandDirection::Left:
+            newW = oldW + QUICK_EXPAND_STEP_PT;
+            shiftX = QUICK_EXPAND_STEP_PT;
+            break;
+        case PageExpandDirection::Right:
+            newW = oldW + QUICK_EXPAND_STEP_PT;
+            break;
+        case PageExpandDirection::Bottom:
+            newH = oldH + QUICK_EXPAND_STEP_PT;
+            break;
+    }
+
+    Document::setPageSize(currentPage, newW, newH);
+    if (shiftX != 0.0) {
+        for (Layer* layer: currentPage->getLayers()) {
+            for (const auto& elem: layer->getElements()) {
+                elem->move(shiftX, 0.0);
+            }
+        }
+    }
+    this->doc->unlock();
+
+    this->undoRedo->addUndoAction(std::make_unique<PageSizeChangeUndoAction>(currentPage, oldW, oldH, shiftX));
+    this->firePageSizeChanged(idx);
+}
+
+void Control::openPageExpandDialog() {
+    auto const& currentPage = getCurrentPage();
+    if (!currentPage) {
+        return;
+    }
+    if (currentPage->getBackgroundType().isPdfPage()) {
+        pdfPageMargins();
+    } else {
+        paperFormat();
+    }
+}
+
+void Control::setShowPageExpandHandles(bool enabled) {
+    this->showPageExpandHandles = enabled;
+    if (this->win && this->win->getPageExpandOverlay()) {
+        this->win->getPageExpandOverlay()->setEnabled(enabled);
+    }
 }
 
 void Control::setViewPairedPages(bool enabled) {
