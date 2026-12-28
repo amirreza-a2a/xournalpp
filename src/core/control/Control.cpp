@@ -1040,9 +1040,17 @@ void Control::pdfPageMargins() {
     }
     clearSelectionEndText();
 
+    PdfMarginConfig initial = currentPage->getPdfMargins();
+    if (!initial.hasMargins() && this->settings) {
+        initial.backgroundType =
+                PageType{PageTypeHandler::getPageTypeFormatForString(this->settings->getPdfMarginBackgroundFormat())};
+        initial.backgroundColor = this->settings->getPdfMarginBackgroundColor();
+        initial.drawSeparatorLine = this->settings->isPdfMarginDrawSeparator();
+        initial = initial.sanitized();
+    }
+
     auto popup = xoj::popup::PopupWindowWrapper<xoj::popup::PdfMarginDialog>(
-            currentPage->getPdfMargins(),
-            [ctrl = this, currentPage](const PdfMarginConfig& newMargins, bool applyToAllPdfPages) {
+            initial, [ctrl = this, currentPage](const PdfMarginConfig& newMargins, bool applyToAllPdfPages) {
                 const PdfMarginConfig sanitized = newMargins.sanitized();
                 std::vector<PdfPageMarginUndoAction::PageState> undoEntries;
                 std::vector<size_t> changedPageIndices;
@@ -1073,8 +1081,13 @@ void Control::pdfPageMargins() {
                 }
                 ctrl->doc->unlock();
 
-                if (sanitized.hasMargins()) {
-                    ctrl->lastPdfMarginStyle = sanitized;
+                if (sanitized.hasMargins() && ctrl->settings) {
+                    ctrl->settings->transactionStart();
+                    ctrl->settings->setPdfMarginBackgroundFormat(
+                            PageTypeHandler::getStringForPageTypeFormat(sanitized.backgroundType.format));
+                    ctrl->settings->setPdfMarginBackgroundColor(sanitized.backgroundColor);
+                    ctrl->settings->setPdfMarginDrawSeparator(sanitized.drawSeparatorLine);
+                    ctrl->settings->transactionEnd();
                 }
 
                 if (!undoEntries.empty()) {
@@ -1087,8 +1100,10 @@ void Control::pdfPageMargins() {
     popup.show(GTK_WINDOW(this->win->getWindow()));
 }
 
-void Control::expandCurrentPage(PageExpandDirection dir) {
+void Control::expandCurrentPage(PageExpandDirection dir, bool shrink) {
     constexpr double QUICK_EXPAND_STEP_PT = 50.0 * (72.0 / 25.4);  // 50 mm in PDF points
+    constexpr double MIN_PAGE_DIMENSION_PT = 100.0;                // ~35.3 mm safe floor for regular pages
+    const double signedStep = shrink ? -QUICK_EXPAND_STEP_PT : QUICK_EXPAND_STEP_PT;
 
     auto const& currentPage = getCurrentPage();
     if (!currentPage) {
@@ -1098,20 +1113,21 @@ void Control::expandCurrentPage(PageExpandDirection dir) {
 
     if (currentPage->getBackgroundType().isPdfPage()) {
         PdfMarginConfig next = currentPage->getPdfMargins();
-        if (!next.hasMargins() && lastPdfMarginStyle.has_value()) {
-            next.backgroundType = lastPdfMarginStyle->backgroundType;
-            next.backgroundColor = lastPdfMarginStyle->backgroundColor;
-            next.drawSeparatorLine = lastPdfMarginStyle->drawSeparatorLine;
+        if (!shrink && !next.hasMargins() && this->settings) {
+            next.backgroundType = PageType{
+                    PageTypeHandler::getPageTypeFormatForString(this->settings->getPdfMarginBackgroundFormat())};
+            next.backgroundColor = this->settings->getPdfMarginBackgroundColor();
+            next.drawSeparatorLine = this->settings->isPdfMarginDrawSeparator();
         }
         switch (dir) {
             case PageExpandDirection::Left:
-                next.left += QUICK_EXPAND_STEP_PT;
+                next.left += signedStep;
                 break;
             case PageExpandDirection::Right:
-                next.right += QUICK_EXPAND_STEP_PT;
+                next.right += signedStep;
                 break;
             case PageExpandDirection::Bottom:
-                next.bottom += QUICK_EXPAND_STEP_PT;
+                next.bottom += signedStep;
                 break;
         }
         next = next.sanitized();
@@ -1134,7 +1150,7 @@ void Control::expandCurrentPage(PageExpandDirection dir) {
         return;
     }
 
-    // Regular (non-PDF) page: expand width or height directly and shift elements on Left expansion
+    // Regular (non-PDF) page: resize width or height directly and shift elements on Left resize
     this->doc->lock();
     const size_t idx = this->doc->indexOf(currentPage);
     const size_t pageCount = this->doc->getPageCount();
@@ -1151,15 +1167,20 @@ void Control::expandCurrentPage(PageExpandDirection dir) {
 
     switch (dir) {
         case PageExpandDirection::Left:
-            newW = oldW + QUICK_EXPAND_STEP_PT;
-            shiftX = QUICK_EXPAND_STEP_PT;
+            newW = std::max(MIN_PAGE_DIMENSION_PT, oldW + signedStep);
+            shiftX = newW - oldW;
             break;
         case PageExpandDirection::Right:
-            newW = oldW + QUICK_EXPAND_STEP_PT;
+            newW = std::max(MIN_PAGE_DIMENSION_PT, oldW + signedStep);
             break;
         case PageExpandDirection::Bottom:
-            newH = oldH + QUICK_EXPAND_STEP_PT;
+            newH = std::max(MIN_PAGE_DIMENSION_PT, oldH + signedStep);
             break;
+    }
+
+    if (newW == oldW && newH == oldH) {
+        this->doc->unlock();
+        return;
     }
 
     Document::setPageSize(currentPage, newW, newH);
@@ -1176,6 +1197,67 @@ void Control::expandCurrentPage(PageExpandDirection dir) {
     this->firePageSizeChanged(idx);
 }
 
+void Control::setCurrentPdfMarginStyle(PageTypeFormat format) {
+    const PageType sanitizedType = PageType{format}.isSpecial() ? PageType{PageTypeFormat::Plain} : PageType{format};
+    if (this->settings) {
+        this->settings->setPdfMarginBackgroundFormat(
+                PageTypeHandler::getStringForPageTypeFormat(sanitizedType.format));
+    }
+
+    auto const& currentPage = getCurrentPage();
+    if (!currentPage || !currentPage->getBackgroundType().isPdfPage()) {
+        return;
+    }
+    if (!currentPage->getPdfMargins().hasMargins()) {
+        return;
+    }
+
+    PdfMarginConfig next = currentPage->getPdfMargins();
+    next.backgroundType = sanitizedType;
+    next = next.sanitized();
+
+    std::vector<PdfPageMarginUndoAction::PageState> undoEntries;
+    this->doc->lock();
+    const size_t idx = this->doc->indexOf(currentPage);
+    const size_t pageCount = this->doc->getPageCount();
+    if (idx != npos && idx < pageCount && !(currentPage->getPdfMargins() == next)) {
+        undoEntries.push_back(
+                {currentPage, currentPage->getWidth(), currentPage->getHeight(), currentPage->getPdfMargins()});
+        PdfPageMarginUndoAction::applyMarginsToPage(*currentPage, next);
+    }
+    this->doc->unlock();
+
+    if (!undoEntries.empty()) {
+        this->undoRedo->addUndoAction(std::make_unique<PdfPageMarginUndoAction>(std::move(undoEntries)));
+        this->firePageSizeChanged(idx);
+    }
+}
+
+void Control::resetCurrentPdfPageMargins() {
+    auto const& currentPage = getCurrentPage();
+    if (!currentPage || !currentPage->getBackgroundType().isPdfPage() || !currentPage->getPdfMargins().hasMargins()) {
+        return;
+    }
+    clearSelectionEndText();
+
+    const PdfMarginConfig cleared{};
+    std::vector<PdfPageMarginUndoAction::PageState> undoEntries;
+    this->doc->lock();
+    const size_t idx = this->doc->indexOf(currentPage);
+    const size_t pageCount = this->doc->getPageCount();
+    if (idx != npos && idx < pageCount) {
+        undoEntries.push_back(
+                {currentPage, currentPage->getWidth(), currentPage->getHeight(), currentPage->getPdfMargins()});
+        PdfPageMarginUndoAction::applyMarginsToPage(*currentPage, cleared);
+    }
+    this->doc->unlock();
+
+    if (!undoEntries.empty()) {
+        this->undoRedo->addUndoAction(std::make_unique<PdfPageMarginUndoAction>(std::move(undoEntries)));
+        this->firePageSizeChanged(idx);
+    }
+}
+
 void Control::openPageExpandDialog() {
     auto const& currentPage = getCurrentPage();
     if (!currentPage) {
@@ -1189,10 +1271,29 @@ void Control::openPageExpandDialog() {
 }
 
 void Control::setShowPageExpandHandles(bool enabled) {
-    this->showPageExpandHandles = enabled;
+    if (this->settings) {
+        this->settings->setShowPageExpandHandles(enabled);
+    }
     if (this->win && this->win->getPageExpandOverlay()) {
         this->win->getPageExpandOverlay()->setEnabled(enabled);
     }
+}
+
+bool Control::isShowPageExpandHandles() const {
+    return this->settings ? this->settings->isShowPageExpandHandles() : true;
+}
+
+void Control::setPageExpandQuickMenu(bool enabled) {
+    if (this->settings) {
+        this->settings->setPageExpandQuickMenu(enabled);
+    }
+    if (this->win && this->win->getPageExpandOverlay()) {
+        this->win->getPageExpandOverlay()->refreshTooltips();
+    }
+}
+
+bool Control::isPageExpandQuickMenu() const {
+    return this->settings ? this->settings->isPageExpandQuickMenu() : false;
 }
 
 void Control::setViewPairedPages(bool enabled) {

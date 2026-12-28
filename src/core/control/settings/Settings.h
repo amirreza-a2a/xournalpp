@@ -412,6 +412,21 @@ public:
     int getPdfPageCacheSize() const;
     [[maybe_unused]] void setPdfPageCacheSize(int size);
 
+    bool isShowPageExpandHandles() const;
+    void setShowPageExpandHandles(bool show);
+
+    bool isPageExpandQuickMenu() const;
+    void setPageExpandQuickMenu(bool enabled);
+
+    const std::string& getPdfMarginBackgroundFormat() const;
+    void setPdfMarginBackgroundFormat(const std::string& format);
+
+    Color getPdfMarginBackgroundColor() const;
+    void setPdfMarginBackgroundColor(Color color);
+
+    bool isPdfMarginDrawSeparator() const;
+    void setPdfMarginDrawSeparator(bool draw);
+
     unsigned int getPreloadPagesBefore() const;
     void setPreloadPagesBefore(unsigned int n);
 
@@ -1000,6 +1015,15 @@ private:
      *  The count of pages which will be cached
      */
     int pdfPageCacheSize{};
+
+    /**
+     *  Quick-click '+' page expansion handles & default PDF margin style
+     */
+    bool showPageExpandHandles{};
+    bool pageExpandQuickMenu{};
+    std::string pdfMarginBackgroundFormat;
+    Color pdfMarginBackgroundColor{Colors::white};
+    bool pdfMarginDrawSeparator{};
 
     /**
      *  Percentage by which the page's zoom must change

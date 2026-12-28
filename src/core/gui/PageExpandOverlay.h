@@ -32,7 +32,8 @@ enum class PageExpandDirection : unsigned char {
 
 /**
  * Displays subtle '+' buttons just outside the Left, Right, and Bottom edges of
- * the currently selected page so users can expand PDF or regular pages with one click.
+ * the currently selected page so users can expand (or Shift+Click shrink) PDF or
+ * regular pages with one click.
  */
 class PageExpandOverlay {
 public:
@@ -51,6 +52,11 @@ public:
     void setEnabled(bool enabled);
     [[nodiscard]] bool isEnabled() const noexcept { return enabled; }
 
+    /**
+     * Refresh button tooltips (e.g. when the optional right-click quick menu setting changes).
+     */
+    void refreshTooltips();
+
 private:
     struct Handle {
         PageExpandDirection dir{};
@@ -64,6 +70,8 @@ private:
     static void onHandleClicked(GtkButton* button, PageExpandOverlay* self);
     static gboolean onHandleButtonPress(GtkWidget* widget, GdkEventButton* event, PageExpandOverlay* self);
 
+    void showQuickMenu(GtkWidget* anchorButton, PageExpandDirection dir);
+    void dismissQuickMenu();
     void hideAll();
     void applyHandleState(Handle& handle, bool show, int x, int y);
 
@@ -72,5 +80,6 @@ private:
     xoj::util::GObjectSPtr<GtkOverlay> overlay;
     std::array<Handle, 3> handles;
     std::vector<std::pair<xoj::util::GObjectSPtr<GObject>, gulong>> signals;
+    xoj::util::WidgetSPtr quickMenuPopover;
     bool enabled = true;
 };

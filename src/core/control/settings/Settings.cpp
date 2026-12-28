@@ -205,6 +205,11 @@ void Settings::loadDefault() {
 
     this->pageRerenderThreshold = 5.0;
     this->pdfPageCacheSize = 10;
+    this->showPageExpandHandles = true;
+    this->pageExpandQuickMenu = false;
+    this->pdfMarginBackgroundFormat = "plain";
+    this->pdfMarginBackgroundColor = Colors::white;
+    this->pdfMarginDrawSeparator = true;
     this->preloadPagesBefore = 3U;
     this->preloadPagesAfter = 5U;
     this->eagerPageCleanup = true;
@@ -558,6 +563,16 @@ void Settings::parseItem(xmlDocPtr doc, xmlNodePtr cur) {
         this->pageRerenderThreshold = g_ascii_strtod(reinterpret_cast<const char*>(value), nullptr);
     } else if (xmlStrcmp(name, reinterpret_cast<const xmlChar*>("pdfPageCacheSize")) == 0) {
         this->pdfPageCacheSize = g_ascii_strtoll(reinterpret_cast<const char*>(value), nullptr, 10);
+    } else if (xmlStrcmp(name, reinterpret_cast<const xmlChar*>("showPageExpandHandles")) == 0) {
+        this->showPageExpandHandles = xmlStrcmp(value, reinterpret_cast<const xmlChar*>("true")) == 0;
+    } else if (xmlStrcmp(name, reinterpret_cast<const xmlChar*>("pageExpandQuickMenu")) == 0) {
+        this->pageExpandQuickMenu = xmlStrcmp(value, reinterpret_cast<const xmlChar*>("true")) == 0;
+    } else if (xmlStrcmp(name, reinterpret_cast<const xmlChar*>("pdfMarginBackgroundFormat")) == 0) {
+        this->pdfMarginBackgroundFormat = reinterpret_cast<const char*>(value);
+    } else if (xmlStrcmp(name, reinterpret_cast<const xmlChar*>("pdfMarginBackgroundColor")) == 0) {
+        this->pdfMarginBackgroundColor = Color(g_ascii_strtoull(reinterpret_cast<const char*>(value), nullptr, 10));
+    } else if (xmlStrcmp(name, reinterpret_cast<const xmlChar*>("pdfMarginDrawSeparator")) == 0) {
+        this->pdfMarginDrawSeparator = xmlStrcmp(value, reinterpret_cast<const xmlChar*>("true")) == 0;
     } else if (xmlStrcmp(name, reinterpret_cast<const xmlChar*>("preloadPagesBefore")) == 0) {
         this->preloadPagesBefore = g_ascii_strtoull(reinterpret_cast<const char*>(value), nullptr, 10);
     } else if (xmlStrcmp(name, reinterpret_cast<const xmlChar*>("preloadPagesAfter")) == 0) {
@@ -1170,6 +1185,11 @@ void Settings::save() {
 
     SAVE_INT_PROP(pdfPageCacheSize);
     ATTACH_COMMENT("The count of rendered PDF pages which will be cached.");
+    SAVE_BOOL_PROP(showPageExpandHandles);
+    SAVE_BOOL_PROP(pageExpandQuickMenu);
+    SAVE_STRING_PROP(pdfMarginBackgroundFormat);
+    xmlNode = savePropertyUnsigned("pdfMarginBackgroundColor", uint32_t(pdfMarginBackgroundColor), root);
+    SAVE_BOOL_PROP(pdfMarginDrawSeparator);
     SAVE_UINT_PROP(preloadPagesBefore);
     SAVE_UINT_PROP(preloadPagesAfter);
     SAVE_BOOL_PROP(eagerPageCleanup);
@@ -2167,6 +2187,56 @@ void Settings::setPdfPageCacheSize(int size) {
         return;
     }
     this->pdfPageCacheSize = size;
+    save();
+}
+
+auto Settings::isShowPageExpandHandles() const -> bool { return this->showPageExpandHandles; }
+
+void Settings::setShowPageExpandHandles(bool show) {
+    if (this->showPageExpandHandles == show) {
+        return;
+    }
+    this->showPageExpandHandles = show;
+    save();
+}
+
+auto Settings::isPageExpandQuickMenu() const -> bool { return this->pageExpandQuickMenu; }
+
+void Settings::setPageExpandQuickMenu(bool enabled) {
+    if (this->pageExpandQuickMenu == enabled) {
+        return;
+    }
+    this->pageExpandQuickMenu = enabled;
+    save();
+}
+
+auto Settings::getPdfMarginBackgroundFormat() const -> const std::string& { return this->pdfMarginBackgroundFormat; }
+
+void Settings::setPdfMarginBackgroundFormat(const std::string& format) {
+    if (this->pdfMarginBackgroundFormat == format) {
+        return;
+    }
+    this->pdfMarginBackgroundFormat = format;
+    save();
+}
+
+auto Settings::getPdfMarginBackgroundColor() const -> Color { return this->pdfMarginBackgroundColor; }
+
+void Settings::setPdfMarginBackgroundColor(Color color) {
+    if (this->pdfMarginBackgroundColor == color) {
+        return;
+    }
+    this->pdfMarginBackgroundColor = color;
+    save();
+}
+
+auto Settings::isPdfMarginDrawSeparator() const -> bool { return this->pdfMarginDrawSeparator; }
+
+void Settings::setPdfMarginDrawSeparator(bool draw) {
+    if (this->pdfMarginDrawSeparator == draw) {
+        return;
+    }
+    this->pdfMarginDrawSeparator = draw;
     save();
 }
 

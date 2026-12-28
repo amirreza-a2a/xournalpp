@@ -32,6 +32,7 @@ constexpr const char* ACTION_NAMES[] = {  // Action to string conversion map
         "paired-pages-offset",
         "presentation-mode",
         "show-page-expand-handles",
+        "page-expand-quick-menu",
         "fullscreen",
         "show-sidebar",
         "show-toolbar",
