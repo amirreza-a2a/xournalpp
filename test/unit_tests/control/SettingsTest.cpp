@@ -106,3 +106,36 @@ TEST(SettingsTest, testHoldToShapeSettings) {
 
     fs::remove(outPath);
 }
+
+TEST(SettingsTest, testPdfMarginAndPageExpandPersistence) {
+    const fs::path outPath = fs::temp_directory_path() / "xournalpp-test-units_Settings_pdfMargins.xml";
+    if (fs::exists(outPath)) {
+        fs::remove(outPath);
+    }
+
+    Settings defaults(outPath);
+    EXPECT_TRUE(defaults.isShowPageExpandHandles());
+    EXPECT_FALSE(defaults.isPageExpandQuickMenu());
+    EXPECT_EQ(defaults.getPdfMarginBackgroundFormat(), "plain");
+    EXPECT_EQ(defaults.getPdfMarginBackgroundColor(), Colors::white);
+    EXPECT_TRUE(defaults.isPdfMarginDrawSeparator());
+
+    defaults.transactionStart();
+    defaults.setShowPageExpandHandles(false);
+    defaults.setPageExpandQuickMenu(true);
+    defaults.setPdfMarginBackgroundFormat("graph");
+    defaults.setPdfMarginBackgroundColor(Color(0xf8f9faU));
+    defaults.setPdfMarginDrawSeparator(false);
+    defaults.transactionEnd();
+
+    Settings loaded(outPath);
+    loaded.load();
+
+    EXPECT_FALSE(loaded.isShowPageExpandHandles());
+    EXPECT_TRUE(loaded.isPageExpandQuickMenu());
+    EXPECT_EQ(loaded.getPdfMarginBackgroundFormat(), "graph");
+    EXPECT_EQ(loaded.getPdfMarginBackgroundColor(), Color(0xf8f9faU));
+    EXPECT_FALSE(loaded.isPdfMarginDrawSeparator());
+
+    fs::remove(outPath);
+}

@@ -194,6 +194,10 @@
      <attribute name="action">win.show-page-expand-handles</attribute>
     </item>
     <item>
+     <attribute name="label" translatable="yes">Page Expand Quick _Menu</attribute>
+     <attribute name="action">win.page-expand-quick-menu</attribute>
+    </item>
+    <item>
      <attribute name="label" translatable="yes">Fullscreen</attribute>
      <attribute name="action">win.fullscreen</attribute>
      <attribute name="accel">F11</attribute>

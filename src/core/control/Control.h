@@ -208,10 +208,14 @@ public:
     void paperFormat();
     void changePageBackgroundColor();
     void pdfPageMargins();
-    void expandCurrentPage(PageExpandDirection dir);
+    void expandCurrentPage(PageExpandDirection dir, bool shrink = false);
+    void setCurrentPdfMarginStyle(PageTypeFormat format);
+    void resetCurrentPdfPageMargins();
     void openPageExpandDialog();
     void setShowPageExpandHandles(bool enabled);
-    [[nodiscard]] bool isShowPageExpandHandles() const noexcept { return showPageExpandHandles; }
+    [[nodiscard]] bool isShowPageExpandHandles() const;
+    void setPageExpandQuickMenu(bool enabled);
+    [[nodiscard]] bool isPageExpandQuickMenu() const;
     void updateBackgroundSizeButton();
 
     /**
@@ -558,9 +562,6 @@ private:
     std::unique_ptr<ActionDatabase> actionDB;
     template <Action a>
     friend struct ActionProperties;
-
-    bool showPageExpandHandles = true;
-    std::optional<PdfMarginConfig> lastPdfMarginStyle;
 
     // Keep after the ActionDatabase so it is destroyed first: ~AudioController refers to the ActionDatabase
     std::unique_ptr<AudioController> audioController;

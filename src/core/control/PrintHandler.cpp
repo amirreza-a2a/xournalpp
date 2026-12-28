@@ -12,6 +12,7 @@
 #include "model/Document.h"       // for Document
 #include "model/PageRef.h"        // for PageRef
 #include "model/PageType.h"       // for PageType
+#include "model/PdfMarginConfig.h"  // for PdfMarginConfig
 #include "model/XojPage.h"        // for XojPage
 #include "pdf/base/XojPdfPage.h"  // for XojPdfPageSPtr, XojPdfPage
 #include "util/Assert.h"          // for xoj_assert
@@ -21,6 +22,7 @@
 #include "util/i18n.h"            // for _
 #include "util/safe_casts.h"      // for strict_cast
 #include "view/DocumentView.h"    // for DocumentView
+#include "view/background/PdfBackgroundView.h"  // for PdfBackgroundView
 
 #include "filesystem.h"  // for exists, remove, path
 
@@ -43,9 +45,25 @@ void drawPage(GtkPrintOperation* /*operation*/, GtkPrintContext* context, int pa
 
     // For better quality printing, we use a dedicated pdf-renderer in this case
     if (page->getBackgroundType().isPdfPage()) {
+        const PdfMarginConfig& margins = page->getPdfMargins();
+        if (margins.hasMargins()) {
+            xoj::view::PdfBackgroundView::drawMarginBackground(cr, width, height, margins, true);
+        }
+
         XojPdfPageSPtr popplerPage = doc->getPdfPage(page->getPdfPageNr());
         if (popplerPage) {
-            popplerPage->renderForPrinting(cr);
+            if (margins.left > 0.0) {
+                cairo_save(cr);
+                cairo_translate(cr, margins.left, 0.0);
+                popplerPage->renderForPrinting(cr);
+                cairo_restore(cr);
+            } else {
+                popplerPage->renderForPrinting(cr);
+            }
+        }
+
+        if (margins.hasMargins()) {
+            xoj::view::PdfBackgroundView::drawMarginSeparator(cr, width, height, margins);
         }
     }
 

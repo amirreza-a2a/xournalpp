@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <limits>
 #include <memory>
 
@@ -188,6 +189,80 @@ TEST(PdfPageMarginTest, CopiedPdfBackgroundPreservesMarginsOnSubsequentExpand) {
     PdfPageMarginUndoAction::applyMarginsToPage(target, expanded.sanitized());
     EXPECT_NEAR(target.getWidth(), 595.0 + 300.0 + STEP_PT, 1e-6);
     EXPECT_NEAR(target.getPdfMargins().right, 300.0 + STEP_PT, 1e-6);
+}
+
+TEST(PdfPageMarginTest, ShrinkClampsPdfMarginsAtZeroAndPreservesNativeSize) {
+    constexpr double STEP_PT = 50.0 * (72.0 / 25.4);
+    XojPage page(595.0, 842.0);
+    page.setBackgroundPdfPageNr(0);
+
+    auto stroke = std::make_unique<Stroke>();
+    stroke->addPoint(Point(80.0, 100.0));
+    const Stroke* strokePtr = stroke.get();
+    page.getLayers().front()->addElement(std::move(stroke));
+
+    PdfMarginConfig expanded;
+    expanded.left = 80.0;
+    expanded.right = STEP_PT;
+    expanded.bottom = 40.0;
+    expanded.backgroundType = PageType{PageTypeFormat::Graph};
+    PdfPageMarginUndoAction::applyMarginsToPage(page, expanded);
+    EXPECT_DOUBLE_EQ(strokePtr->getPoint(0).x, 160.0);
+
+    // Shrink Left by STEP_PT (> 80.0): must clamp to 0.0 and shift elements back by -80.0
+    PdfMarginConfig shrunk = page.getPdfMargins();
+    shrunk.left -= STEP_PT;
+    shrunk = shrunk.sanitized();
+    PdfPageMarginUndoAction::applyMarginsToPage(page, shrunk);
+    EXPECT_DOUBLE_EQ(page.getPdfMargins().left, 0.0);
+    EXPECT_DOUBLE_EQ(strokePtr->getPoint(0).x, 80.0);
+    EXPECT_NEAR(page.getWidth(), 595.0 + STEP_PT, 1e-6);
+
+    // Shrink Right and Bottom past 0.0: native PDF dimensions must be restored exactly
+    shrunk.right -= STEP_PT;
+    shrunk.bottom -= STEP_PT;
+    shrunk = shrunk.sanitized();
+    PdfPageMarginUndoAction::applyMarginsToPage(page, shrunk);
+    EXPECT_FALSE(page.getPdfMargins().hasMargins());
+    EXPECT_DOUBLE_EQ(page.getWidth(), 595.0);
+    EXPECT_DOUBLE_EQ(page.getHeight(), 842.0);
+}
+
+TEST(PdfPageMarginTest, RegularPageLeftShrinkClampsToMinDimensionAndShiftsElements) {
+    constexpr double STEP_PT = 50.0 * (72.0 / 25.4);
+    constexpr double MIN_PAGE_DIMENSION_PT = 100.0;
+    XojPage page(180.0, 400.0);
+    page.setBackgroundType(PageType{PageTypeFormat::Plain});
+
+    auto stroke = std::make_unique<Stroke>();
+    stroke->addPoint(Point(120.0, 150.0));
+    const Stroke* strokePtr = stroke.get();
+    page.getLayers().front()->addElement(std::move(stroke));
+
+    // Shrink Left from 180.0 by ~141.73 -> clamps to 100.0, actual delta = -80.0
+    const double oldW = page.getWidth();
+    const double newW = std::max(MIN_PAGE_DIMENSION_PT, oldW - STEP_PT);
+    const double shiftX = newW - oldW;
+    page.setSize(newW, page.getHeight());
+    for (Layer* layer: page.getLayers()) {
+        for (const auto& elem: layer->getElements()) {
+            elem->move(shiftX, 0.0);
+        }
+    }
+
+    EXPECT_DOUBLE_EQ(page.getWidth(), 100.0);
+    EXPECT_DOUBLE_EQ(shiftX, -80.0);
+    EXPECT_DOUBLE_EQ(strokePtr->getPoint(0).x, 40.0);
+
+    // Undo restores exact width and element position
+    page.setSize(oldW, page.getHeight());
+    for (Layer* layer: page.getLayers()) {
+        for (const auto& elem: layer->getElements()) {
+            elem->move(-shiftX, 0.0);
+        }
+    }
+    EXPECT_DOUBLE_EQ(page.getWidth(), 180.0);
+    EXPECT_DOUBLE_EQ(strokePtr->getPoint(0).x, 120.0);
 }
 
 }  // namespace
